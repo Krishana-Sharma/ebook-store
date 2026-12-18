@@ -2,7 +2,7 @@ import { Request, Response } from 'express';
 import { prisma } from '../config/database';
 import { sendSuccess, sendError, sendPaginated, parsePagination } from '../utils/response';
 import { AuthRequest, BookSortOptions } from '../types';
-import { BookService } from '../services/book.service';
+import { BookService, withPrice } from '../services/book.service';
 
 const bookService = new BookService();
 
@@ -87,7 +87,7 @@ export async function getAuthorBooks(req: Request, res: Response): Promise<void>
       }),
       prisma.book.count({ where: { status: 'ACTIVE', authorId: p(req.params["id"]) } }),
     ]);
-    sendPaginated(res, books, total, page, limit);
+    sendPaginated(res, books.map(withPrice), total, page, limit);
   } catch (err: any) {
     sendError(res, 'ERROR', err.message, 500);
   }
@@ -140,7 +140,7 @@ export async function getPublisherBooks(req: Request, res: Response): Promise<vo
       }),
       prisma.book.count({ where: { status: 'ACTIVE', publisherId: p(req.params["id"]) } }),
     ]);
-    sendPaginated(res, books, total, page, limit);
+    sendPaginated(res, books.map(withPrice), total, page, limit);
   } catch (err: any) {
     sendError(res, 'ERROR', err.message, 500);
   }
@@ -187,7 +187,7 @@ export async function getWishlist(req: Request, res: Response): Promise<void> {
         },
       });
     }
-    sendSuccess(res, wishlist);
+    sendSuccess(res, { ...wishlist, items: wishlist.items.map((i) => ({ ...i, book: withPrice(i.book) })) });
   } catch (err: any) {
     sendError(res, 'ERROR', err.message, 500);
   }

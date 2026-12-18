@@ -19,6 +19,24 @@ function effectivePrice(prices: any[] | undefined): number {
   return price?.discountPrice ?? price?.price ?? 0;
 }
 
+/**
+ * Adds the display price fields the frontend expects (price, originalPrice,
+ * discountPrice, currency, format) to a raw Prisma book that includes `prices`.
+ * Used by endpoints that return raw books (wishlist, author/publisher books, recommendations).
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function withPrice<T extends { prices?: any[] }>(book: T) {
+  const price = book.prices?.find((p) => p.format === 'EPUB' && p.active) ?? book.prices?.[0];
+  return {
+    ...book,
+    price: price?.discountPrice ?? price?.price ?? 0,
+    originalPrice: price?.price ?? 0,
+    discountPrice: price?.discountPrice ?? null,
+    currency: price?.currency ?? 'INR',
+    format: price?.format ?? 'EPUB',
+  };
+}
+
 export class BookService {
   async findAll(filters: BookFilters & BookSortOptions, page: number, limit: number) {
     const where = this.buildWhereClause(filters);

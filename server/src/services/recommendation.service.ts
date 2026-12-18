@@ -1,4 +1,5 @@
 import { prisma } from '../config/database';
+import { withPrice } from './book.service';
 
 // ─── Recommendation Engine Interface ─────────────────────────────────────────
 
@@ -95,6 +96,6 @@ export class RecommendationService {
       },
     });
 
-    return books;
+    return books.map(withPrice);
   }
 }
