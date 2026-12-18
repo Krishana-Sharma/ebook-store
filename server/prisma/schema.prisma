@@ -1,0 +1,510 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Enums ──────────────────────────────────────────────────────────────────
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+}
+
+enum RoleName {
+  GUEST
+  USER
+  ADMIN
+}
+
+enum BookStatus {
+  ACTIVE
+  INACTIVE
+  DRAFT
+}
+
+enum BookFormat {
+  EPUB
+  PDF
+  MOBI
+  AZW
+}
+
+enum CartStatus {
+  ACTIVE
+  ABANDONED
+  CONVERTED
+}
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+  REFUNDED
+}
+
+enum PaymentStatus {
+  INITIATED
+  PROCESSING
+  SUCCESS
+  FAILED
+  CANCELLED
+  REFUNDED
+}
+
+enum PaymentMethod {
+  CREDIT_CARD
+  DEBIT_CARD
+  UPI
+  NET_BANKING
+  WALLET
+  GIFT_POINTS
+  MIXED
+}
+
+enum GiftPointTxType {
+  EARNED
+  REDEEMED
+  EXPIRED
+  REFUNDED
+  BONUS
+}
+
+enum AccessStatus {
+  GRANTED
+  REVOKED
+  EXPIRED
+}
+
+enum AddressLabel {
+  HOME
+  WORK
+  OTHER
+}
+
+// ─── User & Auth ─────────────────────────────────────────────────────────────
+
+model User {
+  id           String     @id @default(uuid())
+  email        String     @unique
+  passwordHash String
+  firstName    String
+  lastName     String
+  phone        String?
+  status       UserStatus @default(ACTIVE)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  roles              UserRole[]
+  cart               Cart?
+  orders             Order[]
+  wishlist           Wishlist?
+  addresses          Address[]
+  reviews            Review[]
+  giftPointAccount   GiftPointAccount?
+  ebookAccess        EbookAccess[]
+  downloadHistory    DownloadHistory[]
+  recommendations    Recommendation[]
+}
+
+model Role {
+  id   String   @id @default(uuid())
+  name RoleName @unique
+
+  userRoles UserRole[]
+}
+
+model UserRole {
+  userId String
+  roleId String
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([userId, roleId])
+}
+
+// ─── Catalog ─────────────────────────────────────────────────────────────────
+
+model Author {
+  id          String @id @default(uuid())
+  name        String
+  slug        String @unique
+  bio         String?
+  photoUrl    String?
+  website     String?
+  createdAt   DateTime @default(now())
+
+  books       Book[]
+}
+
+model Publisher {
+  id          String @id @default(uuid())
+  name        String
+  slug        String @unique
+  description String?
+  logoUrl     String?
+  website     String?
+  createdAt   DateTime @default(now())
+
+  books       Book[]
+  imprints    Imprint[]
+}
+
+model Imprint {
+  id          String @id @default(uuid())
+  name        String
+  slug        String @unique
+  publisherId String
+  description String?
+  createdAt   DateTime @default(now())
+
+  publisher   Publisher @relation(fields: [publisherId], references: [id], onDelete: Cascade)
+  books       Book[]
+}
+
+model Category {
+  id          String @id @default(uuid())
+  name        String @unique
+  slug        String @unique
+  description String?
+  imageUrl    String?
+  status      BookStatus @default(ACTIVE)
+  sortOrder   Int    @default(0)
+  createdAt   DateTime @default(now())
+
+  bookCategories BookCategory[]
+}
+
+model Book {
+  id              String     @id @default(uuid())
+  title           String
+  slug            String     @unique
+  description     String
+  isbn            String     @unique
+  coverImageUrl   String
+  language        String     @default("English")
+  publicationDate DateTime
+  pageCount       Int
+  rating          Float      @default(0)
+  reviewCount     Int        @default(0)
+  authorId        String
+  publisherId     String
+  imprintId       String?
+  status          BookStatus @default(ACTIVE)
+  featured        Boolean    @default(false)
+  bestSeller      Boolean    @default(false)
+  newLaunch       Boolean    @default(false)
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+
+  author         Author          @relation(fields: [authorId], references: [id])
+  publisher      Publisher       @relation(fields: [publisherId], references: [id])
+  imprint        Imprint?        @relation(fields: [imprintId], references: [id])
+  categories     BookCategory[]
+  prices         BookPrice[]
+  cartItems      CartItem[]
+  orderItems     OrderItem[]
+  wishlistItems  WishlistItem[]
+  reviews        Review[]
+  assets         EbookAsset[]
+  access         EbookAccess[]
+  downloads      DownloadHistory[]
+  recommendations Recommendation[]
+}
+
+model BookCategory {
+  bookId     String
+  categoryId String
+
+  book     Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@id([bookId, categoryId])
+}
+
+model BookPrice {
+  id           String     @id @default(uuid())
+  bookId       String
+  format       BookFormat
+  price        Float
+  discountPrice Float?
+  currency     String     @default("INR")
+  active       Boolean    @default(true)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  book         Book       @relation(fields: [bookId], references: [id], onDelete: Cascade)
+
+  @@unique([bookId, format])
+}
+
+// ─── Cart ─────────────────────────────────────────────────────────────────────
+
+model Cart {
+  id        String     @id @default(uuid())
+  userId    String     @unique
+  status    CartStatus @default(ACTIVE)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items     CartItem[]
+}
+
+model CartItem {
+  id         String   @id @default(uuid())
+  cartId     String
+  bookId     String
+  format     BookFormat @default(EPUB)
+  quantity   Int      @default(1)
+  unitPrice  Float
+  createdAt  DateTime @default(now())
+
+  cart       Cart     @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  book       Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
+
+  @@unique([cartId, bookId])
+}
+
+// ─── Wishlist ─────────────────────────────────────────────────────────────────
+
+model Wishlist {
+  id        String   @id @default(uuid())
+  userId    String   @unique
+  createdAt DateTime @default(now())
+
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items     WishlistItem[]
+}
+
+model WishlistItem {
+  wishlistId String
+  bookId     String
+  addedAt    DateTime @default(now())
+
+  wishlist   Wishlist @relation(fields: [wishlistId], references: [id], onDelete: Cascade)
+  book       Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
+
+  @@id([wishlistId, bookId])
+}
+
+// ─── Address ─────────────────────────────────────────────────────────────────
+
+model Address {
+  id         String       @id @default(uuid())
+  userId     String
+  label      AddressLabel @default(HOME)
+  firstName  String
+  lastName   String
+  line1      String
+  line2      String?
+  city       String
+  state      String
+  postalCode String
+  country    String       @default("India")
+  phone      String?
+  isDefault  Boolean      @default(false)
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+
+  user       User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  orders     Order[]
+}
+
+// ─── Order ────────────────────────────────────────────────────────────────────
+
+model Order {
+  id                  String        @id @default(uuid())
+  orderNumber         String        @unique
+  userId              String
+  addressId           String?
+  status              OrderStatus   @default(PENDING)
+  subtotal            Float
+  discount            Float         @default(0)
+  giftPointsRedeemed  Int           @default(0)
+  giftPointsDiscount  Float         @default(0)
+  couponDiscount      Float         @default(0)
+  tax                 Float         @default(0)
+  total               Float
+  paymentStatus       PaymentStatus @default(INITIATED)
+  notes               String?
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+
+  user       User        @relation(fields: [userId], references: [id])
+  address    Address?    @relation(fields: [addressId], references: [id])
+  items      OrderItem[]
+  payments   Payment[]
+}
+
+model OrderItem {
+  id         String     @id @default(uuid())
+  orderId    String
+  bookId     String
+  format     BookFormat @default(EPUB)
+  quantity   Int        @default(1)
+  unitPrice  Float
+  discount   Float      @default(0)
+  total      Float
+
+  order      Order      @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  book       Book       @relation(fields: [bookId], references: [id])
+}
+
+// ─── Payment ──────────────────────────────────────────────────────────────────
+
+model Payment {
+  id            String        @id @default(uuid())
+  orderId       String
+  paymentMethod PaymentMethod
+  transactionId String?       @unique
+  amount        Float
+  currency      String        @default("INR")
+  status        PaymentStatus @default(INITIATED)
+  gatewayRef    String?
+  metadata      Json?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  order         Order         @relation(fields: [orderId], references: [id])
+}
+
+// ─── Gift Points ──────────────────────────────────────────────────────────────
+
+model GiftPointAccount {
+  id        String   @id @default(uuid())
+  userId    String   @unique
+  balance   Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user         User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions GiftPointTransaction[]
+}
+
+model GiftPointTransaction {
+  id        String          @id @default(uuid())
+  accountId String
+  type      GiftPointTxType
+  points    Int
+  reference String?
+  notes     String?
+  createdAt DateTime        @default(now())
+
+  account   GiftPointAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+}
+
+// ─── Coupon ───────────────────────────────────────────────────────────────────
+
+model Coupon {
+  id              String   @id @default(uuid())
+  code            String   @unique
+  description     String?
+  discountType    String   @default("PERCENTAGE") // PERCENTAGE | FIXED
+  discountValue   Float
+  minOrderValue   Float    @default(0)
+  maxDiscount     Float?
+  usageLimit      Int?
+  usageCount      Int      @default(0)
+  validFrom       DateTime
+  validTo         DateTime
+  active          Boolean  @default(true)
+  createdAt       DateTime @default(now())
+
+  redemptions     CouponRedemption[]
+}
+
+model CouponRedemption {
+  id        String   @id @default(uuid())
+  couponId  String
+  userId    String
+  orderId   String
+  discount  Float
+  redeemedAt DateTime @default(now())
+
+  coupon    Coupon   @relation(fields: [couponId], references: [id])
+}
+
+// ─── Review & Rating ─────────────────────────────────────────────────────────
+
+model Review {
+  id        String   @id @default(uuid())
+  userId    String
+  bookId    String
+  rating    Int      // 1-5
+  title     String?
+  body      String?
+  verified  Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  book      Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, bookId])
+}
+
+// ─── Ebook Delivery ───────────────────────────────────────────────────────────
+
+model EbookAsset {
+  id        String     @id @default(uuid())
+  bookId    String
+  fileUrl   String
+  fileType  BookFormat
+  fileSize  Int        // bytes
+  version   String     @default("1.0")
+  createdAt DateTime   @default(now())
+
+  book      Book       @relation(fields: [bookId], references: [id], onDelete: Cascade)
+}
+
+model EbookAccess {
+  id           String       @id @default(uuid())
+  userId       String
+  bookId       String
+  orderId      String
+  accessStatus AccessStatus @default(GRANTED)
+  grantedAt    DateTime     @default(now())
+  expiresAt    DateTime?
+
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  book         Book         @relation(fields: [bookId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, bookId])
+}
+
+model DownloadHistory {
+  id           String   @id @default(uuid())
+  userId       String
+  bookId       String
+  downloadedAt DateTime @default(now())
+  ipAddress    String?
+  userAgent    String?
+
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  book         Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
+}
+
+// ─── Recommendation ───────────────────────────────────────────────────────────
+
+model Recommendation {
+  id        String   @id @default(uuid())
+  userId    String
+  bookId    String
+  score     Float    @default(0)
+  reason    String?
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  book      Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, bookId])
+}

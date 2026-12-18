@@ -1,0 +1,21 @@
+{
+  "name": "bookverse-ebook-store",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "frontend",
+    "server"
+  ],
+  "scripts": {
+    "dev": "concurrently \"npm run dev --workspace=server\" \"npm run dev --workspace=frontend\"",
+    "build": "npm run build --workspace=server && npm run build --workspace=frontend",
+    "test": "npm run test --workspace=server && npm run test --workspace=frontend",
+    "db:migrate": "npm run db:migrate --workspace=server",
+    "db:seed": "npm run db:seed --workspace=server",
+    "db:reset": "npm run db:reset --workspace=server"
+  },
+  "devDependencies": {
+    "@testing-library/dom": "^10.4.2",
+    "concurrently": "^9.1.2"
+  }
+}
